@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>HIIT timer</title>
+<meta name="claude:search" content="A HIIT interval timer and workout log. Pick a routine such as Tabata 20/10 or 40/20, press start, and the whole screen turns red for work and blue for rest with a giant countdown and beeps. Build and edit routines, name the moves, and see sessions and minutes for the week. Also called an interval timer, Tabata timer, circuit timer or gym clock.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1d1413);--ink:light-dark(#1f1210,#fbeeea);--soft:light-dark(#6b5551,#c4aca7);--line:light-dark(#e6d8d4,#46312e);--field:light-dark(#fff3ef,#2b1d1b);--red:light-dark(#d32f17,#ff6a4f);--blue:light-dark(#1457c9,#6fa4ff);--teal:light-dark(#0c6a75,#4fb9c6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+h1,h2,h3,p,ol,ul{margin:0;padding:0}ol,ul{list-style:none}
+h2,h3,#phase,#move,#digits,.big{font-family:"Barlow Condensed","Arial Narrow",Impact,sans-serif;font-weight:700;line-height:1.05}
+h2{font-size:clamp(34px,5vw,46px)}
+button{font:600 16px/1.2 Barlow,system-ui,sans-serif;min-height:44px;padding:0 18px;border:2px solid currentColor;border-radius:8px;background:none;color:inherit;cursor:pointer}
+button:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.quiet{border-color:transparent;padding:0 12px}
+
+#stage{--f:#ffd42a;--t:#1f1210;background:var(--f);color:var(--t);min-height:min(92svh,800px);display:flex;flex-direction:column}
+.live #stage{min-height:100%}
+.live main{display:none}
+#stage[data-k=work]{--f:#d32f17;--t:#fff}
+#stage[data-k=rest]{--f:#1457c9;--t:#fff}
+#stage[data-k=gap],#stage[data-k=cool],#stage[data-k=warm]{--f:#0c6a75;--t:#fff}
+.in{width:100%;max-width:1240px;margin-inline:auto;padding-inline:max(16px,3vw)}
+claude-header{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:8px;--claude-color:currentColor;--claude-background:transparent}
+h1{font:600 18px/1.2 Barlow,system-ui,sans-serif;margin-right:auto}
+#face{flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:32px;align-items:center;padding-block:12px 20px}
+#phase{font-size:clamp(32px,6vw,52px)}
+#digits{display:flex;font-size:min(var(--w),42svh,27rem);line-height:.84;margin:.06em 0 .08em -.03em}
+#digits span{flex:none;width:.48em;text-align:center}#digits .c{width:.25em}
+#move{font-size:clamp(28px,5vw,44px);overflow-wrap:anywhere}
+#next{font-size:18px;margin-top:4px;font-weight:500}
+#keys{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+#keys button{min-height:56px;font-size:18px}
+#keys .go{background:var(--t);color:var(--f);border-color:var(--t);min-width:132px;font-size:20px}
+#keys .go:hover{opacity:.88}#keys :focus-visible{outline-color:var(--t)}
+@media(max-width:480px){.live #digits{font-size:min(var(--w),35svh)}.live #sky{height:9svh}.live #face{padding-block:4px 12px}.live #keys{margin-top:12px}.live #keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.live #keys .go{grid-column:1/-1}.live #keys button{padding:0 6px}}
+#awake{font-size:14px;margin-top:10px;max-width:60ch}
+#up{display:none}
+#up li{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:2px solid color-mix(in srgb,currentColor 28%,transparent);font-size:18px;font-weight:500}
+#up li:first-child{font-weight:600}
+@media(min-width:960px){#face{grid-template-columns:minmax(0,1fr) 290px}#up{display:block}}
+.sky{display:flex;align-items:flex-end;gap:1px;overflow:hidden}
+.sky i{position:relative;overflow:hidden;height:34%;background:var(--blue)}
+.sky .work{height:100%;background:var(--red)}.sky .warm{height:56%;background:var(--teal)}.sky .cool{height:46%;background:var(--teal)}.sky .gap{height:22%;background:var(--teal)}.sky .ready{height:14%;background:var(--soft)}
+#sky{height:clamp(64px,15svh,130px);gap:2px}
+#sky i{background:color-mix(in srgb,var(--t) 30%,transparent)}
+#sky b{position:absolute;inset:0;background:var(--t);transform:scaleX(0);transform-origin:left}
+
+section{padding-block:clamp(36px,6vw,64px)}
+section+section{background:var(--field)}
+.head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px 32px}
+#list li{position:relative;border-top:2px solid var(--line)}
+#list li.on{border-color:var(--red)}
+.pick{display:block;width:100%;text-align:left;border:0;border-radius:0;padding:14px 0 16px;font-weight:400;line-height:1.45}
+.pick h3{font-size:28px;padding-right:70px}
+.pick p{color:var(--soft);margin-bottom:12px}
+.pick .sky{height:44px}
+.pick:hover{background:none}.pick:hover h3{color:var(--red)}
+#list .quiet{position:absolute;right:-12px;top:8px;color:var(--red)}
+#week{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;margin-bottom:28px}
+@media(min-width:640px){#week{grid-template-columns:200px minmax(0,1fr)}}
+#sums{display:flex;gap:32px}
+@media(min-width:640px){#sums{display:grid;gap:12px;align-content:end}}
+.big{font-size:64px;line-height:.95;display:block}
+#days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;height:190px}
+#days li{display:flex;flex-direction:column;justify-content:flex-end;text-align:center;font-size:14px;gap:4px}
+#days i{display:block;background:var(--red);min-height:4px;border-radius:3px 3px 0 0}
+#days .no i{background:var(--line)}
+#days .now span{font-weight:600;color:var(--red)}
+#log li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 14px;align-items:center;border-top:1px solid var(--line);padding:8px 0}
+#log strong{font-weight:600;display:block;overflow-wrap:anywhere}#log small{font-size:14px;color:var(--soft)}
+#log .t{font:700 28px/1 "Barlow Condensed","Arial Narrow",sans-serif}
+#empty{font-size:18px;max-width:52ch;padding:16px 0;border-top:1px solid var(--line)}
+#where{font-size:14px;color:var(--soft);margin-top:18px}
+
+dialog{width:min(620px,100%);max-width:100%;max-height:100%;margin:auto;padding:22px 18px;border:0;border-radius:12px;background:var(--bg);color:var(--ink);overflow-y:auto}
+dialog::backdrop{background:#1f1210b3}
+label{display:block;font-weight:600;margin:0 0 6px}
+input,textarea{width:100%;font:16px/1.4 Barlow,system-ui,sans-serif;color:inherit;background:var(--field);border:1px solid var(--soft);border-radius:8px;padding:10px 12px;min-height:44px}
+textarea{min-height:132px;resize:vertical}
+.hint{font-size:14px;color:var(--soft);margin:6px 0 16px}
+#e-name{margin-bottom:16px}
+#steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-bottom:16px;align-items:end}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:4px}
+.step button{padding:0;font-size:22px;border-width:1px}
+.step input{text-align:center;padding:0;appearance:textfield;-moz-appearance:textfield}
+input::-webkit-inner-spin-button{appearance:none;margin:0}
+#e-sky{height:48px;margin:6px 0 18px}
+#e-keys{display:flex;flex-wrap:wrap;gap:10px}
+#e-save{background:var(--red);border-color:var(--red);color:var(--bg)}
+#toast{position:fixed;left:50%;bottom:18px;translate:-50% 0;display:flex;align-items:center;gap:8px;background:var(--ink);color:var(--bg);border-radius:8px;padding:4px 6px 4px 18px;width:max-content;max-width:calc(100% - 32px);z-index:5}
+.sr{position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+@media(max-height:480px){#phase,#move{font-size:26px}#keys{margin-top:10px}#sky{height:36px}}
+</style></head><body>
+<div id="stage" data-k="idle">
+  <div class="in"><claude-header><h1>HIIT timer</h1><button id="sound" class="quiet" aria-pressed="true">Sound on</button></claude-header></div>
+  <div id="face" class="in">
+    <div>
+      <p id="phase"></p>
+      <div id="digits" role="timer"></div>
+      <p id="move"></p><p id="next"></p>
+      <div id="keys"></div>
+      <p id="awake" hidden>This browser won't let the page keep your screen on. Set your phone's auto-lock to longer than the workout.</p>
+    </div>
+    <ol id="up" aria-label="Coming up"></ol>
+  </div>
+  <div id="sky" class="sky" aria-hidden="true"></div>
+</div>
+<main>
+<section><div class="in">
+  <div class="head"><h2>Routines</h2><button id="new">New routine</button></div>
+  <ul id="list"></ul>
+</div></section>
+<section><div class="in">
+  <div class="head"><h2>This week</h2></div>
+  <div id="week"><div id="sums"><p><span class="big" id="n-count">0</span><span id="l-count">sessions</span></p><p><span class="big" id="n-min">0</span><span id="l-min">minutes</span></p></div><ol id="days"></ol></div>
+  <p id="empty">No sessions yet. Finish a routine, or stop partway through one, and it's logged here with the time and the intervals you completed.</p>
+  <ul id="log"></ul>
+  <button id="more" hidden>Show all sessions</button>
+  <p id="where"></p>
+</div></section>
+</main>
+<dialog id="edit" aria-labelledby="e-title"><form id="e-form">
+  <h2 id="e-title" style="margin-bottom:16px">Edit routine</h2>
+  <label for="e-name">Name</label><input id="e-name" maxlength="60" autocomplete="off">
+  <div id="steps"></div>
+  <label for="e-moves">Moves in each round, one per line</label><textarea id="e-moves"></textarea>
+  <p class="hint">End a line with a time to override the work length, such as “Plank 45s”.</p>
+  <p id="e-total" style="font-weight:600"></p><div id="e-sky" class="sky" aria-hidden="true"></div>
+  <div id="e-keys"><button type="submit" id="e-save">Save</button><button type="button" id="e-copy">Save as new</button><button type="button" id="e-cancel" class="quiet">Cancel</button><button type="button" id="e-del" class="quiet"></button></div>
+</form></dialog>
+<div id="toast" role="status" hidden><span></span><button class="quiet">Undo</button></div>
+<p id="say" class="sr" aria-live="assertive"></p>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const mmss=s=>{s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+
+/* ---------- routines ---------- */
+// key, label, min, max, step
+const FIELDS=[['work','Work (sec)',5,900,5],['rest','Rest (sec)',0,900,5],['rounds','Rounds',1,50,1],['gap','Rest between rounds (sec)',0,900,10],['ready','Get ready (sec)',0,60,5],['warm','Warm-up (sec)',0,1800,30],['cool','Cool-down (sec)',0,1800,30]];
+const PRESETS=[
+ {id:'tabata',name:'Tabata',work:20,rest:10,rounds:2,gap:0,ready:10,warm:0,cool:0,moves:['Squat jumps','Push-ups','Mountain climbers','High knees']},
+ {id:'cardio3030',name:'30/30 cardio',work:30,rest:30,rounds:2,gap:60,ready:10,warm:0,cool:0,moves:['Jumping jacks','Skaters','High knees','Burpees','Butt kicks']},
+ {id:'body4020',name:'40/20 full body',work:40,rest:20,rounds:3,gap:60,ready:10,warm:120,cool:120,moves:['Squats','Push-ups','Reverse lunges','Plank','Glute bridges','Mountain climbers']},
+ {id:'seven',name:'7-minute circuit',work:30,rest:10,rounds:1,gap:0,ready:10,warm:0,cool:0,moves:['Jumping jacks','Wall sit','Push-ups','Crunches','Step-ups','Squats','Triceps dips','Plank','High knees','Lunges','Push-up and rotate','Side plank']},
+ {id:'sprints',name:'Sprint intervals',work:30,rest:90,rounds:8,gap:0,ready:0,warm:300,cool:300,moves:['Sprint']}
+];
+const norm=r=>{const o={id:String(r.id),name:String(r.name||'Untitled').slice(0,60),made:+r.made||0};
+ for(const [k,,lo,hi] of FIELDS){const n=Math.round(+r[k]);o[k]=Math.min(hi,Math.max(lo,Number.isFinite(n)?n:lo))}
+ o.moves=(Array.isArray(r.moves)?r.moves:[]).map(m=>String(m).trim().slice(0,60)).filter(Boolean).slice(0,30);return o};
+const move=(m,d)=>{const x=/^(.+?)\s+(\d{1,3})\s*s(?:ec)?$/i.exec(m);return x&&+x[2]?[x[1],+x[2]]:[m,d]};
+const build=r=>{const a=[],add=(k,n,d,x)=>{if(d>0)a.push({k,n,d,...x})},mv=r.moves.length?r.moves:['Work'];
+ add('warm','Warm up',r.warm);add('ready','Get ready',r.ready);
+ for(let i=1;i<=r.rounds;i++)mv.forEach((m,j)=>{const [n,d]=move(m,r.work),last=j===mv.length-1;
+  add('work',n,d,{round:i});
+  if(!last)add('rest','Rest',r.rest);else if(i<r.rounds)r.gap?add('gap','Round rest',r.gap):add('rest','Rest',r.rest)});
+ add('cool','Cool down',r.cool);
+ let s=0;for(const g of a){g.s=s;s+=g.d}a.total=s;a.sets=a.filter(g=>g.k==='work').length;return a};
+const sky=(a,b='')=>a.map(g=>`<i class="${g.k}" style="flex:${g.d} 1 0">${b}</i>`).join('');
+const brief=r=>`${r.work}s work, ${r.rest}s rest, ${r.rounds} ${r.rounds===1?'round':'rounds'}`+(r.moves.length>1?` of ${r.moves.length} moves`:'');
+
+/* ---------- storage: this browser first, then the viewer's private rows ---------- */
+const mem={get(k,d){try{return JSON.parse(localStorage.getItem('hiit.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('hiit.'+k,JSON.stringify(v))}catch{}}};
+const S={routines:mem.get('routines',{}),sessions:mem.get('sessions',{})},pend=mem.get('pend',{});
+let base=null,busy=false,synced=false;
+const keep=()=>{mem.set('routines',S.routines);mem.set('sessions',S.sessions);mem.set('pend',pend)};
+const put=(col,id,v)=>{if(v)S[col][id]=v;else delete S[col][id];pend[col+'/'+id]=v||null;keep();render();flush()};
+async function flush(){
+ if(!base||busy)return;busy=true;
+ try{for(let k;(k=Object.keys(pend)[0]);){const v=pend[k],ref=base.db.doc(base.path+k);await(v?ref.set(v):ref.delete());if(pend[k]===v)delete pend[k];keep()}}
+ catch(e){synced=false;if(e?.code==='unavailable')setTimeout(flush,8000)}
+ busy=false;where()}
+const where=()=>{$('where').textContent=base&&synced&&!Object.keys(pend).length?'Your routines and log are saved to your account, private to you.':'Your routines and log are saved in this browser.'};
+async function connect(){
+ try{const [db,user]=await Promise.all([window.claude?.use('db'),window.claude?.use('user')]),id=await user?.id();
+  if(!db||!id)return;
+  base={db,path:`data/users/${id}/lists/`};
+  const sub=(col,q)=>q.onSnapshot(s=>{if(s.metadata.fromCache)return;
+   const o={};for(const d of s.docs)o[d.id]=d.data();
+   for(const k in pend){const [c,i]=k.split('/');if(c===col){if(pend[k])o[i]=pend[k];else delete o[i]}}
+   S[col]=o;synced=true;keep();render()},()=>{synced=false;where()});
+  sub('routines',db.collection(base.path+'routines'));
+  sub('sessions',db.collection(base.path+'sessions').orderBy('at','desc').limit(500));
+  flush()}catch{synced=false}
+ where()}
+const all=()=>[...PRESETS.map(p=>norm(S.routines[p.id]?{...S.routines[p.id],id:p.id}:p)),
+ ...Object.keys(S.routines).filter(i=>!PRESETS.some(p=>p.id===i)).map(i=>norm({...S.routines[i],id:i})).sort((a,b)=>a.made-b.made)];
+
+/* ---------- sound and screen ---------- */
+let ac=null,sound=mem.get('sound',true),lock=null;
+const wakeAudio=()=>{try{ac??=new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume().catch(()=>{})}catch{}};
+const beep=(f,d,at=0)=>{if(!sound||!ac)return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();
+ o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.01);g.gain.setValueAtTime(.3,t+d-.04);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+ o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)};
+const cue=k=>{if(k==='work')beep(1175,.55);else if(k==='done')[784,988,1319].forEach((f,i)=>beep(f,i===2?.7:.2,i*.22));else{beep(523,.18);beep(392,.3,.2)}};
+const stayOn=async()=>{try{lock=await navigator.wakeLock.request('screen');$('awake').hidden=true}catch{if(document.visibilityState==='visible')$('awake').hidden=!run||!!fin}};
+const letGo=()=>{lock?.release?.().catch(()=>{});lock=null;$('awake').hidden=true};
+
+/* ---------- the clock ---------- */
+// run: r routine, off ms elapsed before t0, on running, act ms really spent, did finished work intervals
+let sel=mem.get('sel','tabata'),run=null,segs=null,cur=-1,rem=-1,fin=null,bars=[];
+const cls=()=>all().find(r=>r.id===sel)||all()[0];
+const el=()=>run.on?run.off+Date.now()-run.t0:run.off;
+const at=ms=>{let i=0;while(i<segs.length-1&&ms>=(segs[i].s+segs[i].d)*1000)i++;return i};
+const digits=t=>{const d=$('digits');if(d.dataset.t===t)return;d.dataset.t=t;d.innerHTML=[...t].map(c=>`<span${c===':'?' class="c"':''}>${c}</span>`).join('');d.style.setProperty('--w',t.length<3?'84vw':t.length<5?'50vw':'39vw')};
+const keys=a=>{$('keys').innerHTML=a.map(([id,t,c])=>`<button id="k-${id}" class="${c||''}">${t}</button>`).join('')};
+const line=g=>`<li><span>${esc(g.n)}</span><span>${mmss(g.d)}</span></li>`;
+const paint=ms=>bars.forEach((b,i)=>{const g=segs[i],p=Math.min(1,Math.max(0,(ms/1000-g.s)/g.d));if(b.p!==p){b.p=p;b.style.transform=`scaleX(${p})`}});
+const skyline=()=>{$('sky').innerHTML=sky(segs,'<b></b>');bars=[...$('sky').querySelectorAll('b')]};
+
+function idle(){
+ const r=cls();segs=build(r);document.body.classList.remove('live');$('stage').dataset.k='idle';
+ $('phase').textContent=r.name;digits(mmss(segs.total));$('move').textContent=brief(r);
+ $('next').textContent=`${segs.sets} work ${segs.sets===1?'interval':'intervals'}`;
+ $('up').innerHTML=segs.slice(0,7).map(line).join('');
+ keys([['start','Start','go'],['edit','Edit']]);skyline()}
+function face(){ // current interval
+ const g=segs[cur],n=segs[cur+1],work=segs.slice(cur).find(x=>x.k==='work');
+ $('stage').dataset.k=g.k;$('phase').textContent=g.k==='work'?'Work':g.n;
+ $('move').textContent=g.k==='work'?g.n:work?'Next: '+work.n:'Nearly done';
+ $('up').innerHTML=segs.slice(cur+1,cur+8).map(line).join('');
+ $('say').textContent=g.k==='work'?`Work: ${g.n}`:g.n+(work?`. Next: ${work.n}`:'')}
+function live(){
+ document.body.classList.add('live');keys([['pause',run.on?'Pause':'Resume','go'],['back','Back'],['skip','Skip'],['stop','Stop']]);cur=-1;tick()}
+function tick(){
+ if(!run||fin)return;const now=Date.now();
+ if(run.on){run.act+=Math.max(0,now-run.last);run.last=now}
+ const ms=el(),i=at(ms),over=ms>=segs.total*1000;
+ if(cur>=0)for(let j=cur;j<(over?segs.length:i);j++)if(segs[j].k==='work')run.did[j]=1;
+ if(over)return end(true);
+ if(i!==cur){const first=cur<0;cur=i;rem=-1;face();if(run.on&&!(first&&run.act>500))cue(segs[i].k)}
+ const g=segs[i],left=Math.ceil(g.s+g.d-ms/1000);
+ if(left!==rem){rem=left;digits(left<60?String(left):mmss(left));
+  if(run.on&&left<=3&&left>0&&g.d>3)beep(784,.12);
+  const w=segs.slice(0,i+1).filter(x=>x.k==='work').length;
+  $('next').textContent=(w?`Interval ${w} of ${segs.sets}, `:'')+`${mmss(Math.ceil(segs.total-ms/1000))} left`}
+ paint(ms)}
+function start(){wakeAudio();const r=cls();segs=build(r);fin=null;const n=Date.now();run={r,off:0,t0:n,last:n,on:true,act:0,did:{}};skyline();live();$('k-pause').focus({preventScroll:true});scrollTo(0,0);stayOn()}
+function toggle(){wakeAudio();const n=Date.now();if(run.on){tick();if(fin)return;run.off=el();run.on=false;letGo()}else{run.t0=run.last=n;run.on=true;stayOn()}
+ $('k-pause').textContent=run.on?'Pause':'Resume';$('say').textContent=run.on?'Resumed':'Paused'}
+function jump(d){const ms=el(),g=segs[cur];let i=cur+d;if(d<0&&ms-g.s*1000>2000)i=cur;
+ if(i>=segs.length)return end(true);i=Math.max(0,i);run.off=segs[i].s*1000;run.t0=Date.now();cur=i;rem=-1;face();if(run.on)cue(segs[i].k);tick()}
+function end(done){
+ if(!done){run.off=el()}run.on=false;letGo();
+ const sets=Object.keys(run.did).length,secs=Math.round(run.act/1000);
+ if(!sets&&secs<30){run=null;return idle()}
+ fin={id:uid(),done,sets,secs};
+ put('sessions',fin.id,{at:Date.now(),name:run.r.name,secs,sets,of:segs.sets,done});
+ if(done)cue('done');finish()}
+function finish(){
+ document.body.classList.add('live');$('stage').dataset.k='idle';$('phase').textContent=fin.done?'Workout done':'Stopped early';digits(mmss(fin.secs));
+ $('move').textContent=run.r.name;$('next').textContent=`${fin.sets} of ${segs.sets} intervals completed. Saved to your log.`;$('up').innerHTML='';$('say').textContent=$('phase').textContent;
+ paint(fin.done?segs.total*1000:run.off);
+ keys([['close','Finish','go'],fin.done?['again','Go again']:['resume','Resume'],['discard','Discard']]);$('k-close').focus({preventScroll:true})}
+const leave=()=>{run=fin=null;idle();scrollTo(0,0)};
+const act={start,edit:()=>open(cls()),pause:toggle,back:()=>jump(-1),skip:()=>jump(1),stop:()=>end(false),
+ close:leave,again:start,discard(){put('sessions',fin.id,null);leave()},
+ resume(){put('sessions',fin.id,null);fin=null;live();toggle();$('k-pause').focus()}};
+$('keys').onclick=e=>{const b=e.target.closest('button');if(b)act[b.id.slice(2)]()};
+setInterval(tick,100);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&run?.on){wakeAudio();tick();if(run?.on)stayOn()}});
+document.addEventListener('pointerdown',()=>{if(run)wakeAudio()});
+document.addEventListener('keydown',e=>{if(!run||fin||$('edit').open||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key==='ArrowRight')jump(1);else if(e.key==='ArrowLeft')jump(-1);else if(e.key===' '&&!e.target.closest('button'))toggle();else return;e.preventDefault()});
+const showSound=()=>{$('sound').textContent=sound?'Sound on':'Sound off';$('sound').setAttribute('aria-pressed',sound)};
+$('sound').onclick=()=>{sound=!sound;mem.set('sound',sound);showSound();wakeAudio();if(sound)beep(784,.12)};
+
+/* ---------- lists ---------- */
+let full=false;
+function render(){
+ if(!run)idle();
+ $('list').innerHTML=all().map(r=>{const a=build(r),on=r.id===cls().id;return `<li class="${on?'on':''}" data-id="${esc(r.id)}"><button class="pick" aria-pressed="${on}"><h3>${esc(r.name)}</h3><p>${mmss(a.total)} total. ${esc(brief(r))}</p><div class="sky" aria-hidden="true">${sky(a)}</div></button><button class="quiet" aria-label="Edit ${esc(r.name)}">Edit</button></li>`}).join('');
+ const rows=Object.entries(S.sessions).map(([id,s])=>({id,at:+s.at||0,name:String(s.name||'Workout'),secs:+s.secs||0,sets:+s.sets||0,of:+s.of||0})).sort((a,b)=>b.at-a.at);
+ const d=new Date(),day=(d.getDay()+6)%7,mon=i=>new Date(d.getFullYear(),d.getMonth(),d.getDate()-day+i);
+ const wk=[0,1,2,3,4,5,6].map(i=>{const a=+mon(i),b=+mon(i+1);return rows.filter(s=>s.at>=a&&s.at<b)}),sum=a=>a.reduce((t,s)=>t+s.secs,0)/60;
+ const mins=wk.map(sum),top=Math.max(10,...mins),n=wk.flat().length,m=Math.round(mins.reduce((a,b)=>a+b,0));
+ $('n-count').textContent=n;$('l-count').textContent=n===1?'session':'sessions';$('n-min').textContent=m;$('l-min').textContent=m===1?'minute':'minutes';
+ $('days').innerHTML=mins.map((v,i)=>`<li class="${v?'':'no'} ${i===day?'now':''}">${v?`<span>${v<1?'<1':Math.round(v)}</span>`:''}<i style="height:${v/top*130}px"></i><span>${mon(i).toLocaleDateString([],{weekday:'short'})}</span></li>`).join('');
+ $('empty').hidden=!!rows.length;$('more').hidden=full||rows.length<=8;
+ $('log').innerHTML=(full?rows:rows.slice(0,8)).map(s=>`<li data-id="${esc(s.id)}"><div><strong>${esc(s.name)}</strong><small>${esc(new Date(s.at).toLocaleString([],{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}, ${s.sets} of ${s.of} intervals</small></div><span class="t">${mmss(s.secs)}</span><button class="quiet" aria-label="Delete ${esc(s.name)} session">Delete</button></li>`).join('');
+ where()}
+$('more').onclick=()=>{full=true;render()};
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('li').dataset.id;
+ if(b.className==='pick'){sel=id;mem.set('sel',sel);render();scrollTo({top:0,behavior:'smooth'})}else open(all().find(r=>r.id===id))};
+$('log').onclick=e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('li').dataset.id,v=S.sessions[id];put('sessions',id,null);toast('Session deleted',()=>put('sessions',id,v))};
+let tt;const toast=(t,undo)=>{const b=$('toast');b.hidden=false;b.firstChild.textContent=t;b.lastChild.onclick=()=>{b.hidden=true;undo()};clearTimeout(tt);tt=setTimeout(()=>b.hidden=true,7000)};
+
+/* ---------- editor ---------- */
+let eid=null;
+$('steps').innerHTML=FIELDS.map(([k,l,lo,hi,st])=>`<div><label for="e-${k}">${l}</label><div class="step"><button type="button" data-k="${k}" data-d="${-st}" aria-label="Less: ${l}">−</button><input id="e-${k}" type="number" inputmode="numeric" min="${lo}" max="${hi}"><button type="button" data-k="${k}" data-d="${st}" aria-label="More: ${l}">+</button></div></div>`).join('');
+const read=()=>{const o={id:eid||'',name:$('e-name').value.trim(),moves:$('e-moves').value.split('\n')};for(const [k] of FIELDS)o[k]=$('e-'+k).value;return o};
+const total=()=>{const a=build(norm(read()));$('e-total').textContent=`${mmss(a.total)} total, ${a.sets} work ${a.sets===1?'interval':'intervals'}`;$('e-sky').innerHTML=sky(a)};
+function open(r){eid=r.id||null;const pre=PRESETS.some(p=>p.id===eid);
+ $('e-title').textContent=eid?'Edit routine':'New routine';$('e-name').value=r.name;$('e-moves').value=r.moves.join('\n');for(const [k] of FIELDS)$('e-'+k).value=r[k];
+ $('e-copy').hidden=!eid;$('e-del').hidden=!eid||(pre&&!S.routines[eid]);$('e-del').textContent=pre?'Reset to original':'Delete';
+ total();if(!$('edit').open)$('edit').showModal()}
+const save=id=>{const r={...norm({...read(),id}),made:S.routines[id]?.made||Date.now()};sel=id;mem.set('sel',id);$('edit').close();put('routines',id,r);scrollTo(0,0)};
+$('steps').onclick=e=>{const b=e.target.closest('button');if(!b)return;const f=FIELDS.find(x=>x[0]===b.dataset.k),i=$('e-'+f[0]);i.value=Math.min(f[3],Math.max(f[2],(+i.value||0)+ +b.dataset.d));total()};
+$('e-form').oninput=total;
+$('e-form').onsubmit=e=>{e.preventDefault();save(eid||uid())};
+$('e-save').onclick=e=>{e.preventDefault();save(eid||uid())};
+$('e-copy').onclick=()=>{const old=all().find(r=>r.id===eid);if(old&&$('e-name').value.trim()===old.name)$('e-name').value=(old.name+' copy').slice(0,60);save(uid())};
+$('e-cancel').onclick=()=>$('edit').close();
+$('e-del').onclick=()=>{const id=eid,v=S.routines[id];$('edit').close();put('routines',id,null);toast(PRESETS.some(p=>p.id===id)?'Routine reset':'Routine deleted',()=>put('routines',id,v))};
+$('new').onclick=()=>open({name:'',work:30,rest:15,rounds:3,gap:60,ready:10,warm:0,cool:0,moves:[]});
+
+/* ---------- boot, keeping a running workout through a page update ---------- */
+const hot=window.claude?.hot;
+hot?.snapshot(()=>({run,fin,sel,draft:$('edit').open?read():null}));
+const boot=d=>{d=d||{};if(d.sel)sel=d.sel;showSound();
+ if(d.run?.r){run=d.run;fin=d.fin||null;segs=build(norm(run.r));skyline();fin?finish():live();if(run?.on)stayOn()}
+ render();if(d.draft)open(d.draft);connect()};
+hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script></body></html>
